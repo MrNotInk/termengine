@@ -143,7 +143,7 @@ class TextObject:
     ``layer[id]`` / ``layer.object(id)``.
 
     Text objects are live handles — mutating one marks its layer dirty and
-    the change appears on the next :meth:`~termrender.screen.Screen.draw`.
+    the change appears on the next :meth:`~termengine.screen.Screen.draw`.
     """
 
     __slots__ = (

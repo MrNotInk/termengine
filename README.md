@@ -1,4 +1,4 @@
-# termrender
+# termengine
 
 Turn your terminal into a **rendering engine**. Put text at an `(x, y)`
 coordinate, find out what is sitting at a coordinate, move it, restyle it,
@@ -7,7 +7,7 @@ remove it — and let the engine emit only the bytes that actually changed.
 No dependencies. Python 3.10+. Pure standard library.
 
 ```python
-from termrender import Screen
+from termengine import Screen
 
 with Screen() as screen:
     screen.put(4, 2, "hello", fg="cyan", bold=True, id="greeting")
@@ -46,7 +46,7 @@ with Screen() as screen:
 
 ## Why
 
-Most terminal libraries give you widgets and a layout system. `termrender`
+Most terminal libraries give you widgets and a layout system. `termengine`
 gives you the layer underneath: **a grid of cells you address directly**.
 
 - **Immediate mode.** You decide what is on screen each frame; there is no
@@ -66,7 +66,7 @@ gives you the layer underneath: **a grid of cells you address directly**.
 ## Install
 
 ```bash
-pip install termrender          # from PyPI
+pip install termengine          # from PyPI
 # or, from a checkout:
 pip install -e .
 ```
@@ -211,7 +211,7 @@ custom `BoxChars(...)`. With `Config(unicode=False)` every box falls back to
 ## Styles and colours
 
 ```python
-from termrender import Style, Color, Underline, ColorDepth
+from termengine import Style, Color, Underline, ColorDepth
 
 Style(fg="red", bg="#102030", bold=True, dim=False, italic=True,
       underline="curly", underline_color="orange", blink=False,
@@ -280,7 +280,7 @@ Enable what you need in the config: `mouse`, `mouse_motion`, `focus_events`,
 ## The app loop
 
 ```python
-from termrender import App, Screen
+from termengine import App, Screen
 
 app = App(Screen(width=60, height=20, mouse=True, stats=True))
 app.quit_keys = ("q", "ctrl-c", "escape")
@@ -308,10 +308,10 @@ Hooks: `start`, `stop`, `tick`, `key`, `mouse`, `resize`, `focus`, `paste`,
 
 ## Widgets
 
-Everything in `termrender.widgets` accepts a `Screen` **or** a `Layer`:
+Everything in `termengine.widgets` accepts a `Screen` **or** a `Layer`:
 
 ```python
-from termrender import widgets
+from termengine import widgets
 
 widgets.panel(screen, x, y, w, h, title="cpu", fg="blue")      # → inner rect
 widgets.bar(screen, x, y, 24, value, maximum=100, label="%",
@@ -342,7 +342,7 @@ the full pipeline — ideal for tests, golden files, docs and CI. There is also 
 one-shot helper:
 
 ```python
-from termrender import render
+from termengine import render
 print(render(24, 3, lambda s: s.put(1, 1, "one shot", fg="yellow")))
 ```
 
@@ -351,7 +351,7 @@ print(render(24, 3, lambda s: s.put(1, 1, "one shot", fg="yellow")))
 ## Configuration — every knob
 
 ```python
-from termrender import Config, ColorDepth, Style, Screen
+from termengine import Config, ColorDepth, Style, Screen
 
 screen = Screen(Config(
     width=120, height=40,          # None = auto-detect

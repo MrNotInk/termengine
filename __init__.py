@@ -1,4 +1,4 @@
-"""termrender — turn the terminal into an addressable rendering engine.
+"""termengine — turn the terminal into an addressable rendering engine.
 
 Place text at ``(x, y)``, move it, find it, remove it, layer it, style it, and
 let the engine emit only the bytes that actually changed.
@@ -7,7 +7,7 @@ Quick start
 -----------
 ::
 
-    from termrender import Screen
+    from termengine import Screen
 
     with Screen() as screen:
         screen.put(4, 2, "hello", fg="cyan", bold=True, id="greeting")
@@ -25,7 +25,7 @@ Headless (tests, captures, previews)::
     screen.put(0, 0, "no terminal needed")
     print(screen.frame())
 
-Everything is configurable — see :class:`~termrender.config.Config`.
+Everything is configurable — see :class:`~termengine.config.Config`.
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ from .style import (
 from .text import char_width, pad, text_width, truncate, wrap
 
 __version__ = "1.0.0"
-__author__ = "termrender contributors"
+__author__ = "termengine contributors"
 __license__ = "MIT"
 
 #: Shortcuts so ``t.red`` / ``t.on_blue`` read nicely at call sites.

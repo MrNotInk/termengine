@@ -66,7 +66,7 @@ def _trimmable(cell: Cell) -> bool:
 class Screen:
     """A terminal turned into an addressable, compositing render target.
 
-    ``Screen`` owns a stack of :class:`~termrender.layer.Layer` objects and a
+    ``Screen`` owns a stack of :class:`~termengine.layer.Layer` objects and a
     pair of cell grids (front = what is on the terminal, back = what should
     be). :meth:`draw` composites the layers into the back buffer, diffs it
     against the front buffer and emits only the bytes needed to reconcile
@@ -74,7 +74,7 @@ class Screen:
 
     Basic use::
 
-        from termrender import Screen
+        from termengine import Screen
 
         with Screen() as screen:
             label = screen.put(4, 2, "hello", fg="cyan", bold=True)

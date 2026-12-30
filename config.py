@@ -2,10 +2,10 @@
 
 Nothing is hard-coded: geometry, terminal modes, cursor, mouse, colour depth,
 diffing, synchronisation, timing, I/O and shutdown behaviour are all fields of
-:class:`Config`. Pass one to :class:`~termrender.screen.Screen`, or build a
+:class:`Config`. Pass one to :class:`~termengine.screen.Screen`, or build a
 screen and mutate ``screen.config`` before :meth:`Screen.start`.
 
-    from termrender import Screen, Config, ColorDepth
+    from termengine import Screen, Config, ColorDepth
 
     cfg = Config(alt_screen=True, color_depth=ColorDepth.TRUECOLOR, max_fps=60)
     screen = Screen(cfg)
@@ -149,7 +149,7 @@ class Config:
 
     # -- timing ----------------------------------------------------------
     max_fps: float | None = None
-    """Frame-rate cap for :meth:`~termrender.app.App.run` (None = uncapped)."""
+    """Frame-rate cap for :meth:`~termengine.app.App.run` (None = uncapped)."""
 
     input_timeout: float = 0.0
     """Seconds to wait for input: ``0`` = poll, ``-1`` = block forever."""

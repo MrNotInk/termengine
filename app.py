@@ -11,11 +11,11 @@ from .screen import Screen
 
 
 class App:
-    """Drives a :class:`~termrender.screen.Screen` for you.
+    """Drives a :class:`~termengine.screen.Screen` for you.
 
     Register callbacks, then call :meth:`run`::
 
-        from termrender import App
+        from termengine import App
 
         app = App(width=60, height=12)
 
