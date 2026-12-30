@@ -1,9 +1,16 @@
 # Changelog
 
-All notable changes to `termrender` are documented here.
+All notable changes to `termengine` are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+
+### Changed
+- Renamed the project from `termrender` to **`termengine`**. The import path,
+  distribution name, package data, docstrings, documentation and project URLs
+  all follow the new name; the public API is unchanged, so it is now
+  `from termengine import Screen`. `tred`, the editor built on the library,
+  keeps its name.
 
 ### Added
 - **`tred`**, a text editor built on the public API only — 2 931 lines across

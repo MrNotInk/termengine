@@ -3,14 +3,14 @@ requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "termrender"
+name = "termengine"
 version = "1.0.0"
 description = "Turn the terminal into a rendering engine: put, locate, move and remove text by x/y coordinate."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [{ name = "termrender contributors" }]
+authors = [{ name = "termengine contributors" }]
 keywords = [
     "terminal", "tui", "ansi", "renderer", "console", "cursor",
     "screen", "cells", "layers", "cli",
@@ -35,14 +35,14 @@ dependencies = []
 dev = ["pytest>=7", "ruff>=0.5"]
 
 [project.urls]
-Homepage = "https://github.com/example/termrender"
-Issues = "https://github.com/example/termrender/issues"
+Homepage = "https://github.com/example/termengine"
+Issues = "https://github.com/example/termengine/issues"
 
 [tool.setuptools.packages.find]
-include = ["termrender*", "tred*"]
+include = ["termengine*", "tred*"]
 
 [tool.setuptools.package-data]
-termrender = ["py.typed"]
+termengine = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

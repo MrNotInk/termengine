@@ -1,4 +1,4 @@
-# termrender — architecture
+# termengine — architecture
 
 This document explains *how the engine works and why it is shaped the way it
 is*. For usage, see [README.md](README.md).
@@ -20,7 +20,7 @@ the only way to talk to it:
 | `ESC [ ?25l` | hide the cursor |
 | `ESC [ ?2026h` | begin a synchronized update |
 
-`termrender` keeps its own model of that grid in memory, lets you mutate the
+`termengine` keeps its own model of that grid in memory, lets you mutate the
 model with ordinary Python calls, and then works out the **shortest byte
 sequence** that turns what the terminal currently shows into what your model
 says. That last step is the whole game — everything else exists to support it.

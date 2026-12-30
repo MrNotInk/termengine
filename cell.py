@@ -14,9 +14,9 @@ _DEFAULT = Style()
 class Cell:
     """One terminal cell.
 
-    ``char`` is a single printable character, :data:`~termrender.text.EMPTY`
+    ``char`` is a single printable character, :data:`~termengine.text.EMPTY`
     for an untouched cell (nothing is drawn, layers below show through) or
-    :data:`~termrender.text.CONTINUATION` for the right half of a
+    :data:`~termengine.text.CONTINUATION` for the right half of a
     double-width glyph.
     """
 

@@ -1,7 +1,7 @@
 """Ready-made pieces built out of the same put / fill / rect primitives.
 
-Every widget accepts either a :class:`~termrender.screen.Screen` or a
-:class:`~termrender.layer.Layer` as its first argument — both expose the same
+Every widget accepts either a :class:`~termengine.screen.Screen` or a
+:class:`~termengine.layer.Layer` as its first argument — both expose the same
 drawing surface — and returns whatever handle is useful for updating it later.
 """
 

@@ -18,7 +18,7 @@ class Layer:
     * **raw drawing** — :meth:`draw`, :meth:`fill`, :meth:`rect`, :meth:`line`
       write cells straight into the layer's buffer (cheap, but only erasable
       by rectangle);
-    * **objects** — :meth:`put` returns a :class:`~termrender.objects.TextObject`
+    * **objects** — :meth:`put` returns a :class:`~termengine.objects.TextObject`
       that remembers the cells it owns, so you can :meth:`move` it, restyle
       it, or :meth:`remove` it by id or by coordinate.
 

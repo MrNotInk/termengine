@@ -24,11 +24,11 @@ _NOT_STYLE = ("id", "layer", "z", "visible")
 
 
 class Buffer:
-    """A width × height grid of :class:`~termrender.cell.Cell`.
+    """A width × height grid of :class:`~termengine.cell.Cell`.
 
     This is a plain off-screen bitmap: nothing here talks to the terminal.
     Draw into it, inspect it, blit buffers into each other, then hand it to a
-    :class:`~termrender.screen.Screen` (or call :meth:`ansi`) to display it.
+    :class:`~termengine.screen.Screen` (or call :meth:`ansi`) to display it.
 
     Coordinates are 0-based with the origin at the **top-left**:
     ``x`` is the column, ``y`` is the row.
@@ -222,7 +222,7 @@ class Buffer:
         """Write ``[(text, style), ...]`` as one continuous line.
 
         Screen-only keywords (``id``, ``layer``) are accepted and ignored, so the
-        widgets in :mod:`termrender.widgets` can draw into a Buffer or a Screen
+        widgets in :mod:`termengine.widgets` can draw into a Buffer or a Screen
         without branching on the target.
         """
         used = 0
