@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from .buffer import Buffer
-from .chars import BoxChars
+from .chars import BoxChars, box_set
 from .objects import TextObject, next_id
 from .style import Style, normalize_style
 
@@ -33,6 +33,7 @@ class Layer:
         "_objects_dirty",
         "_offset",
         "_transparent",
+        "unicode",
         "_visible",
         "_z",
         "height",
@@ -55,8 +56,11 @@ class Layer:
         clip: bool = True,
         default_style: Style | None = None,
         notify: callable | None = None,
+        unicode: bool = True,
     ) -> None:
         self.name = name
+        #: Whether default box glyphs are Unicode (``Config.unicode``).
+        self.unicode = bool(unicode)
         self.width = width
         self.height = height
         self._z = int(z)
@@ -328,7 +332,7 @@ class Layer:
         st = normalize_style(style, base=self.paint.default_style, **kwargs)
         self.paint.rect(
             x, y, w, h, st,
-            chars=chars,
+            chars=chars if chars is not None else box_set("rounded" if self.unicode else "ascii"),
             fill=fill,
             fill_style=normalize_style(fill_style, base=st) if fill_style is not None else st,
             title=title,
@@ -340,11 +344,16 @@ class Layer:
         """Alias of :meth:`rect`."""
         self.rect(x, y, w, h, style, **kwargs)  # type: ignore[arg-type]
 
-    def hline(self, x: int, y: int, length: int, char: str = "─", style: Style | None = None) -> int:
-        return self.paint.hline(x, y, length, char, normalize_style(style))
+    def _default_box(self) -> BoxChars:
+        return box_set("rounded" if self.unicode else "ascii")
 
-    def vline(self, x: int, y: int, length: int, char: str = "│", style: Style | None = None) -> int:
-        return self.paint.vline(x, y, length, char, normalize_style(style))
+    def hline(self, x: int, y: int, length: int, char: str | None = None, style: Style | None = None) -> int:
+        glyph = char if char is not None else self._default_box().horizontal
+        return self.paint.hline(x, y, length, glyph, normalize_style(style))
+
+    def vline(self, x: int, y: int, length: int, char: str | None = None, style: Style | None = None) -> int:
+        glyph = char if char is not None else self._default_box().vertical
+        return self.paint.vline(x, y, length, glyph, normalize_style(style))
 
     def line(self, x0: int, y0: int, x1: int, y1: int, char: str = "•", style: Style | None = None) -> int:
         return self.paint.line(x0, y0, x1, y1, char, normalize_style(style))

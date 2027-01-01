@@ -35,11 +35,17 @@ dependencies = []
 dev = ["pytest>=7", "ruff>=0.5"]
 
 [project.urls]
-Homepage = "https://github.com/example/termengine"
-Issues = "https://github.com/example/termengine/issues"
+Homepage = "https://github.com/MrNotInk/termengine"
+Issues = "https://github.com/MrNotInk/termengine/issues"
 
-[tool.setuptools.packages.find]
-include = ["termengine*", "tred*"]
+# The checkout is flat (the repository root *is* the ``termengine`` package),
+# so map the package name onto the root directory explicitly. Auto-discovery
+# cannot find a flat layout and would build an empty wheel.
+[tool.setuptools]
+packages = ["termengine"]
+
+[tool.setuptools.package-dir]
+termengine = "."
 
 [tool.setuptools.package-data]
 termengine = ["py.typed"]

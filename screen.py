@@ -196,6 +196,7 @@ class Screen:
             clip=clip,
             default_style=self.config.default_style,
             notify=self._on_layer_dirty,
+            unicode=self.config.unicode,
         )
         self._layers.append(layer)
         self._layers.sort(key=lambda item: item.z)
@@ -500,15 +501,19 @@ class Screen:
 
     box = rect
 
-    def hline(self, x: int, y: int, length: int, char: str = "─", style: Style | None = None, *,
+    def hline(self, x: int, y: int, length: int, char: str | None = None, style: Style | None = None, *,
               layer: str | Layer | None = None) -> int:
-        used = self._resolve(layer).paint.hline(x, y, length, char, normalize_style(style, base=self.config.default_style))
+        """Horizontal rule. ``char=None`` uses the box glyph matching ``config.unicode``."""
+        glyph = char if char is not None else self.box_chars.horizontal
+        used = self._resolve(layer).paint.hline(x, y, length, glyph, normalize_style(style, base=self.config.default_style))
         self._dirty = True
         return used
 
-    def vline(self, x: int, y: int, length: int, char: str = "│", style: Style | None = None, *,
+    def vline(self, x: int, y: int, length: int, char: str | None = None, style: Style | None = None, *,
               layer: str | Layer | None = None) -> int:
-        used = self._resolve(layer).paint.vline(x, y, length, char, normalize_style(style, base=self.config.default_style))
+        """Vertical rule. ``char=None`` uses the box glyph matching ``config.unicode``."""
+        glyph = char if char is not None else self.box_chars.vertical
+        used = self._resolve(layer).paint.vline(x, y, length, glyph, normalize_style(style, base=self.config.default_style))
         self._dirty = True
         return used
 
