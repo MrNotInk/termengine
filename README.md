@@ -36,8 +36,6 @@ with Screen() as screen:
 - [Rendering without a terminal](#rendering-without-a-terminal)
 - [Configuration — every knob](#configuration--every-knob)
 - [Performance](#performance)
-- [Examples](#examples)
-- [tred — an editor built on it](#tred--an-editor-built-on-it)
 - [Documentation](#documentation)
 - [API cheat sheet](#api-cheat-sheet)
 - [Tests](#tests)
@@ -55,7 +53,7 @@ gives you the layer underneath: **a grid of cells you address directly**.
   cells it owns, so text can be moved and deleted without leaving artefacts.
 - **Real diffing.** Front buffer vs. back buffer, grouped into runs, with
   minimal SGR deltas and `clear-to-EOL` collapsing. Moving one label on a
-  200×60 screen costs ~37 bytes.
+  200×60 screen costs about 30 bytes (28 in the measurements below).
 - **Correct text.** Double-width CJK and emoji, zero-width combining marks,
   word wrapping, tabs, clipping — all handled at the cell level.
 - **Testable.** `quiet=True` renders to memory; `screen.frame()` gives you the
@@ -65,11 +63,15 @@ gives you the layer underneath: **a grid of cells you address directly**.
 
 ## Install
 
+The package is not published to PyPI yet, so install it from a checkout of
+this repository:
+
 ```bash
-pip install termengine          # from PyPI
-# or, from a checkout:
-pip install -e .
+pip install -e .                # the engine
+pip install -e ".[dev]"         # plus pytest and ruff, for the test suite
 ```
+
+It requires Python 3.10 or newer and has no runtime dependencies.
 
 ---
 
@@ -108,7 +110,7 @@ Coordinates are **0-based, origin top-left**: `x` is the column, `y` the row.
 
 ```python
 obj = screen.put(x, y, text, style=None, *, id=None, layer=None,
-                 wrap=None, align="left", clip=True, visible=True, z=0, **style_kwargs)
+                 wrap=None, align="left", clip=None, visible=True, z=0, **style_kwargs)
 ```
 
 All of these mean the same thing:
@@ -203,8 +205,9 @@ screen.scroll(lines=1)                    # shift raw content (log views)
 ```
 
 `chars` accepts `"rounded" | "sharp" | "double" | "heavy" | "ascii"` or a
-custom `BoxChars(...)`. With `Config(unicode=False)` every box falls back to
-`+ - |` automatically.
+custom `BoxChars(...)`. With `Config(unicode=False)` every default box glyph
+falls back to ASCII automatically: `rect` draws `+ - |`, and `hline` / `vline`
+draw `-` and `|` when you do not pass a character.
 
 ---
 
@@ -323,7 +326,13 @@ widgets.menu(screen, x, y, items, selected=i)
 widgets.text_block(screen, x, y, paragraph, width=40, align="center")
 widgets.key_hints(screen, x, screen.height - 1, [("q", "quit"), ("↑↓", "move")])
 widgets.gradient_text(screen, x, y, "spectrum", ["#f00", "#0f0", "#00f"])
+widgets.clock_face(screen, x, y, "00:42", style={"fg": "yellow"})   # bold label at (x, y)
 ```
+
+`bar`, `table`, `text_block`, `key_hints`, `clock_face` and `gradient_text`
+create text objects: they take an `id`, or build one from their position
+(`bar@x,y`), so calling them again updates the same object. The others paint
+raw cells and need no id.
 
 ---
 
@@ -355,13 +364,17 @@ from termengine import Config, ColorDepth, Style, Screen
 
 screen = Screen(Config(
     width=120, height=40,          # None = auto-detect
+    min_width=1, min_height=1,     # clamps applied after auto-detect
+    max_width=None, max_height=None,
     follow_resize=True,            # re-layout on SIGWINCH
     alt_screen=True,               # keep the user's scrollback
-    hide_cursor=True,              # or cursor=(x, y) to place it
+    hide_cursor=True,
+    cursor=None,                   # (x, y) places the cursor and overrides hide_cursor
     cursor_shape="bar",            # block | underline | bar (± -blink)
     color_depth=ColorDepth.TRUECOLOR,
     background="",                 # "" = transparent, " " = painted backdrop
     background_style=Style(),
+    default_style=Style(),         # base style for calls that pass none
     diff=True,                     # incremental vs. full repaint
     sync_output=True,              # synchronized updates → no tearing
     trim_rows=True,                # collapse trailing blanks into EL
@@ -386,22 +399,34 @@ Or pass them straight to `Screen` — keywords are merged over the config:
 screen = Screen(Config(color_depth="basic"), width=80, height=24, mouse=True)
 ```
 
-`Config` is a plain dataclass: `.replace(**changes)`, `.to_dict()`,
-`.from_dict()`, `.to_json()`, `.describe()`, `.from_env()`. With `stats=True`
-you get `screen.stats` — frames, fps, cells changed, bytes written and
-composite/draw timings per frame.
+`Config` is a plain dataclass (36 fields). Its helpers:
+
+- `.replace(**changes)` returns a copy with fields changed.
+- `.to_dict()` returns a round-trippable dict (`Config.from_dict()` reads it back).
+- `.to_json()` returns a JSON-safe **dict** (styles as strings). Pass it to
+  `json.dumps()` if you need text; the method does not return a string.
+- `.describe()` returns a readable, aligned dump of every setting.
+- `Config.from_env()` reads `TERM`, `COLORTERM` and `NO_COLOR` to pick the colour
+  depth, and turns on `quiet` when `TERM` is `dumb`/empty or stdout is not a terminal.
+
+With `stats=True` you get `screen.stats` — frames, fps, cells changed, bytes
+written and composite/draw timings per frame.
 
 ---
 
 ## Performance
 
-Measured on this machine (pure Python, no C extension):
+Measured with `stats=True` and the default config, median of 300 frames, on the
+build sandbox. Numbers vary by machine; they show the scale, not a guarantee.
 
 | Screen | Scenario | Cost per frame | Bytes emitted |
 |---|---|---|---|
-| 80×24 | one moving label | 0.7 ms | 33 B |
-| 200×60 | one moving label | 4.1 ms | 37 B |
-| 200×60 | full-screen churn (6 000 cells) | 18 ms | — |
+| 80×24 | one moving label | 0.4 ms | 28 B |
+| 200×60 | one moving label | 2.0 ms | 28 B |
+| 200×60 | full-screen churn (≈11 600 cells) | 9.1 ms | ≈14 900 B |
+
+The 28 bytes include the 16-byte synchronized-update wrapper (`sync_output=True`).
+With `sync_output=False` the same moved label is 12 bytes.
 
 The tricks that get you there:
 
@@ -415,58 +440,15 @@ The tricks that get you there:
 
 ---
 
-## Examples
 
-```bash
-python examples/01_hello.py       # put / locate / move / remove
-python examples/02_bounce.py      # app loop, keys, mouse, fps counter
-python examples/03_dashboard.py   # layers + widgets + live data
-python examples/04_snake.py       # a real game in ~150 lines
-python examples/05_capture.py     # headless rendering, no terminal needed
-```
-
----
-
-## tred — an editor built on it
-
-The same distribution ships `tred`, a real text editor written against the
-**public API only**. There are no editor hooks in the engine: everything it
-needs — styled runs, layers, search that returns handles, raw escape output,
-headless frames — is what you get too.
-
-```bash
-python -m tred path/to/file.py       # or: tred file.py
-```
-
-- **Syntax highlighting** for Python, JavaScript/TypeScript, the C family
-  (c, cpp, cs, go, java, kt, rs, swift, zig), shell, JSON/TOML/YAML/INI and
-  Markdown, plus a plain fallback. The highlighter is a per-line state machine,
-  so triple-quoted strings and `/* */` comments carry across rows.
-- **A viewport, not a redraw**: gutter, scroll margins, `ensure_visible`,
-  wrapped-line awareness and cached per-row highlight runs that are invalidated
-  from the row you typed on and refilled forward. A keystroke re-highlights one
-  row, never the document.
-- **74 bindings over 63 commands**: word/line/page motion with a remembered
-  column goal, block indent and dedent, comment toggling, cut/copy/paste
-  (OSC 52 to the system clipboard), search with `f3`/`shift+f3`, goto-line,
-  auto-pairing brackets and quotes, undo that coalesces typing into steps,
-  mouse selection, drag and wheel.
-- **Two themes** (`dark`, `light`) and `cycle_syntax` when the extension lied.
-- **134 tests** drive it headlessly through `Screen(quiet=True)` — the same
-  capture API you have, so the whole editor is tested without a terminal.
-
-~2 900 lines in four files: `document.py` (text + undo), `syntax.py`
-(highlighting), `view.py` (layout + overlays), `app.py` (bindings + commands).
-
----
 
 ## Documentation
 
 | File | What it is |
 |---|---|
-| [`HOW_IT_WORKS.html`](HOW_IT_WORKS.html) | An illustrated page — open it in a browser. Every module, the render pipeline stage by stage, colour handling, hard-won details, six worked examples, and real frames captured from the library while the page was built. Self-contained: no network, no assets. |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | The same material in prose, plus an appendix of the bugs found building it and what each one taught. |
-| [`examples/`](examples/) | Five runnable programs, smallest first. |
+| [`HOW_IT_WORKS.html`](HOW_IT_WORKS.html) | An illustrated, self-contained page — open it in a browser. The module map, the render pipeline stage by stage, the data model, colour handling, every configuration knob, input parsing, and real frames captured from this library while the page was generated. No network, no assets. |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | The same design in prose, with the reasons behind it and an appendix of the bugs found while building it. |
+| [`CHANGELOG.md`](CHANGELOG.md) | What changed in each release. |
 
 ---
 
@@ -506,20 +488,21 @@ python -m tred path/to/file.py       # or: tred file.py
 
 ```bash
 pip install -e ".[dev]"
-pytest            # 507 tests, no terminal required
+pytest            # 25 tests, headless, no terminal required
 ruff check .      # clean
 ```
 
-The suite covers colour parsing and down-sampling, style diffing, character
-widths (CJK, emoji, combining marks), wrapping, the buffer grid, layers and
-z-order, object lifecycle, the diff renderer's byte output, terminal mode
-setup/teardown, resizing, the input parser (keys, modifiers, mouse, paste,
-focus), widgets and the app loop — 373 tests for the engine, plus 134 that
-drive the `tred` editor headlessly through `quiet=True` screens.
+The suite lives in `tests/` and runs entirely through `Screen(quiet=True)` and
+the input `Parser`. It covers put / locate / move / remove, the equivalent style
+spellings, id replacement, wide-glyph overwrite, layer z-order and
+transparency, erase, the byte cost of a moving label, the ASCII and Unicode box
+fallbacks, the `Config` round-trip, and the input parser (arrow and function
+keys, shift+F3, SGR mouse, bracketed paste, UTF-8 split across reads).
 
 One invariant is asserted explicitly, because everything else rests on it:
-after a frame, the front buffer must equal a from-scratch full repaint of the
-same scene (`tests/test_engine.py::test_front_buffer_always_equals_a_full_repaint`).
+after a frame, the front buffer must equal a from-scratch composite of the same
+layers. It is checked across 300 random mutations in
+`tests/test_engine.py::test_front_buffer_always_equals_a_full_repaint`.
 Diffing may only ever change *how many bytes* are written, never *what ends up
 on screen*.
 

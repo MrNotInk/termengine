@@ -220,7 +220,9 @@ def table(
     st = normalize_style(style)
     head_st = normalize_style(header_style, base=st, bold=True)
     box = box_set(chars)
-    columns = list(zip(*([headers] + [[str(c) for c in row] for row in rows]), strict=False)) if (headers or rows) else []
+    # Headers are optional; an empty header list must not empty the zip().
+    grid = ([list(headers)] if headers else []) + [[str(c) for c in row] for row in rows]
+    columns = list(zip(*grid, strict=False)) if grid else []
     if not columns:
         return 0, 0
 
@@ -243,7 +245,8 @@ def table(
     aligns = [align] * len(col_widths) if isinstance(align, str) else list(align)
     oy = y
     if border:
-        target.rect(x, y, total + 2, len(rows) + (1 if headers else 0) + 2, st, chars=box,
+        # header + rule take two rows; the two border rows wrap everything
+        target.rect(x, y, total + 2, len(rows) + (2 if headers else 0) + 2, st, chars=box,
                     **_layer_kw(layer))  # type: ignore[attr-defined]
         oy = y + 1
         x += 1
@@ -267,12 +270,17 @@ def table(
         rule = box.horizontal if border else "─"
         target.hline(x, oy, total, rule, st if border else st.with_(dim=True),
                      **_layer_kw(layer))  # type: ignore[attr-defined]
+        if border:
+            # join the rule to the side walls instead of leaving a gap
+            target.put(x - 1, oy, box.tee_right, st, **_layer_kw(layer))  # type: ignore[attr-defined]
+            target.put(x + total, oy, box.tee_left, st, **_layer_kw(layer))  # type: ignore[attr-defined]
         oy += 1
 
     for row in rows:
         draw_row([str(c) for c in row], st)
 
-    return total + (2 if border else 0), oy - y
+    height = oy - y + (1 if border else 0)  # the bottom border row
+    return total + (2 if border else 0), height
 
 
 def menu(
@@ -358,7 +366,7 @@ def clock_face(
     id: str = "clock",
     layer: str | None = None,
 ) -> TextObject:
-    """Big-ish centred label, handy for timers and counters."""
+    """A bold label placed at ``(x, y)``, handy for timers and counters."""
     st = normalize_style(style, bold=True)
     return target.put(x, y, text, st, id=id, **_layer_kw(layer))  # type: ignore[attr-defined,return-value]
 

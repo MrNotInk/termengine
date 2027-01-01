@@ -5,46 +5,55 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Fixed
+- **The built package contained no code.** `pyproject.toml` asked setuptools to
+  find `termengine*` and `tred*` packages, which cannot be discovered in a flat
+  checkout, so `pip install .` produced a wheel with only the licence and
+  metadata. The package is now mapped explicitly onto the repository root, and
+  the wheel contains every module (verified by building and inspecting it).
+- `Screen.hline()`, `Screen.vline()` and the same methods on `Layer` drew `─`
+  and `│` even with `Config(unicode=False)`, and `Layer.rect()` ignored the
+  setting too. Default glyphs now follow `config.unicode` everywhere.
+- `widgets.clock_face()` was documented as "centred"; it places its text at
+  `(x, y)`, and the docstring now says so.
+- `Buffer.ansi()` — and therefore `Screen.frame_ansi()` and `screenshot()` —
+  skipped untouched cells instead of emitting them as spaces, so coloured
+  output placed text in different columns than `frame()` and `row_text()` did.
+- `rstrip=True` in `Buffer.ansi()` drops trailing blank *cells* before the
+  escapes are built, instead of stripping the finished string, where those
+  spaces were already wrapped in colour codes.
+- The input parser no longer reads `shift+f3` (`CSI 1;2 R`) as a cursor
+  position report.
+- Mouse decoding splits the action from the button: bit 64 is checked first, so
+  wheel events are never reported as presses; bit 32 means drag (or motion when
+  no button is held); the `M`/`m` final byte means press/release.
+
+### Added
+- `tests/`: 25 headless tests for the engine and the input parser, including
+  the invariant that the front buffer always equals a full repaint
+  (`tests/test_engine.py::test_front_buffer_always_equals_a_full_repaint`).
+- `Screen.paint_runs()` and `Layer.paint_runs()`: a line of mixed-colour text in
+  one call, without an object handle.
+- `ansi.clipboard()` / `ansi.query_clipboard()` (OSC 52), plus
+  `Screen.copy_to_clipboard()` and `Screen.send()` for raw escape output.
+- `HOW_IT_WORKS.html`: a self-contained guide to the engine, with the module map,
+  render pipeline, colour handling and configuration, and frames captured from
+  the library while the page was generated.
+
 ### Changed
 - Renamed the project from `termrender` to **`termengine`**. The import path,
   distribution name, package data, docstrings, documentation and project URLs
   all follow the new name; the public API is unchanged, so it is now
-  `from termengine import Screen`. `tred`, the editor built on the library,
-  keeps its name.
-
-### Added
-- **`tred`**, a text editor built on the public API only — 2 931 lines across
-  `document.py` (text + undo), `syntax.py` (highlighting), `view.py` (layout +
-  overlays) and `app.py` (bindings + commands). Run it with `python -m tred
-  FILE`. Six syntaxes plus a plain fallback, two themes, 74 bindings over 63
-  commands, OSC 52 clipboard, mouse selection, drag and wheel scrolling.
-- `Screen.paint_runs()` and `Layer.paint_runs()`: a line of mixed-colour text
-  in one call, without an object handle — for content rewritten every frame,
-  where handles would be pure overhead.
-- `ansi.clipboard()` / `ansi.query_clipboard()` (OSC 52), plus
-  `Screen.copy_to_clipboard()` and `Screen.send()` for raw escape output.
-- `HOW_IT_WORKS.html`: an illustrated, fully self-contained explanation of the
-  library — every module, the pipeline stage by stage, colour handling, six
-  worked examples and real frames captured headlessly while the page was built.
-
-### Fixed
-- `Buffer.ansi()` — and therefore `Screen.frame_ansi()` and `screenshot()` —
-  skipped untouched cells instead of emitting them as spaces, so coloured
-  output placed text in different columns than `frame()` and `row_text()` did.
-  A gap of never-written cells simply vanished.
-- `rstrip=True` in `Buffer.ansi()` now drops trailing blank *cells* before the
-  escapes are built. It used to rstrip the finished string, where those spaces
-  were already wrapped in colour codes and invisible to `str.rstrip()`.
-- The input parser no longer reads `shift+f3` (`CSI 1;2 R`) as a cursor
-  position report; a leading `1;` is what distinguishes modified function keys
-  from `CSI row;col R`.
-- Mouse decoding splits the action from the button: bit 64 is checked first so
-  wheel events are never reported as presses, bit 32 means drag (or motion when
-  no button is held), and the `M`/`m` final byte means press/release. Modifiers
-  are carried in the action name (`press+shift`).
+  `from termengine import Screen`.
+- Project URLs point to `github.com/MrNotInk/termengine`.
+- `Config.to_json()` is documented as returning a JSON-safe `dict`, not a string.
+- The documentation no longer describes the `tred` editor, the `examples/`
+  directory, or a 507-test suite. None of them are in this repository.
+- The README now states that the package is not yet published to PyPI; install
+  it from a checkout with `pip install -e .`.
 
 ### Quality
-- 507 tests (373 engine + 134 editor), all headless; `ruff check .` clean.
+- 25 tests, all headless; `ruff check .` clean.
 
 ---
 
@@ -109,8 +118,10 @@ First release.
   timings.
 
 ### Quality
-- 368 tests covering styles, widths, buffers, layers, objects, the engine's
-  byte output, terminal modes, input parsing, widgets and the app loop.
 - Headless rendering (`quiet=True`, `frame()`, `frame_ansi()`, `render()`) for
   tests, docs and captures.
-- Five runnable examples, `ruff` clean, no runtime dependencies.
+- No runtime dependencies.
+
+_Note (added later): the 1.0.0 notes originally also listed five runnable
+examples and a 368-test suite. Neither is in this repository, so those claims
+were removed; `tests/` is described under Unreleased._

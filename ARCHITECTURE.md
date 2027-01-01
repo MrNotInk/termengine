@@ -114,8 +114,9 @@ no per-instance `__dict__`. Three singletons carry special meaning:
 The distinction between `EMPTY` and `" "` is what makes layering, erasing and
 byte-saving all work at once.
 
-`cell(char, style)` interns instances in a bounded dict. Because the same
-`(char, style)` pair returns the *same object*, the diff loop's identity check
+`cell(char, style)` interns instances in a bounded dict (8 192 entries, keyed by
+character and the identity of the style object). Because the same character and
+style object return the *same `Cell`*, the diff loop's identity check
 succeeds for the vast majority of cells, and equal cells never allocate.
 
 ### `Buffer` — the grid
@@ -169,19 +170,20 @@ screen.put(0, 0, "x", Style(fg=Color.hex("#f00")))
 
 | Module | Lines | Responsibility |
 |---|---|---|
-| `ansi.py` | ~150 | Escape-sequence constants and builders; `strip_ansi` |
-| `text.py` | ~175 | Character widths, truncation, padding, wrapping, cell slicing |
-| `style.py` | ~640 | `Color`, `Style`, `ColorDepth`, `Underline`, SGR generation and diffing |
-| `cell.py` | ~75 | `Cell` + interning |
-| `chars.py` | ~90 | Box-drawing sets, block ramps, sparkline glyphs |
-| `buffer.py` | ~640 | The grid and every drawing primitive |
-| `objects.py` | ~350 | `TextObject` and the word-wrapping run splitter |
-| `layer.py` | ~410 | Layers: registry, baking, composition |
-| `config.py` | ~300 | `Config`, `Stats`, terminal detection |
-| `screen.py` | ~950 | The engine: lifecycle, modes, compositing, diffing, I/O, locating |
-| `input.py` | ~475 | Byte stream → typed events |
-| `app.py` | ~215 | Event loop, hooks, frame pacing |
-| `widgets.py` | ~380 | Panels, bars, sparklines, tables, menus, hints |
+| `__init__.py` | 152 | Public exports, `quick()` and `render()` helpers |
+| `ansi.py` | 184 | Escape-sequence constants and builders; `strip_ansi` |
+| `text.py` | 175 | Character widths, truncation, padding, wrapping, cell slicing |
+| `style.py` | 646 | `Color`, `Style`, `ColorDepth`, `Underline`, SGR generation and diffing |
+| `cell.py` | 78 | `Cell` + interning |
+| `chars.py` | 88 | Box-drawing sets, block ramps, sparkline glyphs |
+| `buffer.py` | 665 | The grid and every drawing primitive |
+| `objects.py` | 350 | `TextObject` and the word-wrapping run splitter |
+| `layer.py` | 431 | Layers: registry, baking, composition |
+| `config.py` | 298 | `Config`, `Stats`, terminal detection |
+| `screen.py` | 985 | The engine: lifecycle, modes, compositing, diffing, I/O, locating |
+| `input.py` | 475 | Byte stream → typed events |
+| `app.py` | 237 | Event loop, hooks, frame pacing |
+| `widgets.py` | 412 | Panels, bars, sparklines, heatmaps, tables, menus, hints, clock faces, gradient text |
 
 Dependencies point one way: `ansi`/`text`/`style` → `cell` → `buffer` →
 `objects` → `layer` → `screen` → `app`. `widgets` sits beside `screen` and
@@ -238,7 +240,8 @@ Three different meanings, three APIs:
 For raw cells, `Buffer.run_bounds(x, y)` grows left and right until a blank
 cell (stepping over continuation markers), so erasing "one character of a
 word" erases the word — which is exactly what `text_at(x, y)` reports. The two
-agree by construction, and there is a test asserting that invariant.
+agree by construction. (The invariant is not yet covered by a test in this
+checkout; it is a good candidate for one.)
 
 Removed cells become `EMPTY`, not spaces. That matters: on a layered screen an
 erased cell must let the layer below show through, and on the bottom layer it
@@ -270,8 +273,8 @@ cell.char in (" ", EMPTY) and not cell.style     # Style.__bool__ is False only 
 
 And trailing-blank collapsing only happens when the run reaches the **last
 column of the row** — otherwise the unchanged cells to the right would be
-wiped. Mid-row gaps are painted with real spaces. Both behaviours are pinned by
-tests.
+wiped. Mid-row gaps are painted with real spaces. Neither behaviour has a
+dedicated test in this checkout yet.
 
 ### 5.5 Tearing
 Terminals scan out as bytes arrive, so a frame that paints the top before the
@@ -324,8 +327,10 @@ broken pipe (your viewer hit `q`) cannot take the app down mid-frame.
 
 ## 6. Performance engineering
 
-Measured: 80×24 with one moving label = **0.7 ms/frame, 33 bytes**; 200×60 =
-**4.2 ms/frame, 37 bytes**; full-screen churn of 12 000 cells = **18 ms**.
+Measured (median of 300 frames, default config, see README → Performance):
+80×24 with one moving label ≈ **0.4 ms/frame, 28 bytes**; 200×60 ≈ **2.0
+ms/frame, 28 bytes**; full-screen churn of about 11 600 cells ≈ **9.1 ms** and
+≈ 14.9 KB. Figures vary by machine.
 
 What buys that:
 
@@ -430,30 +435,28 @@ you; if you poke `layer.paint` directly, call `screen.invalidate()`.
 
 ## 10. Testing strategy
 
-368 tests, all headless, ~0.65 s.
+The suite in `tests/` runs headless: it drives `Screen(quiet=True)` and the
+input `Parser` directly, so no terminal is needed. Run it with `pytest` after
+`pip install -e ".[dev]"`.
 
-- **Unit**: colour parsing/down-sampling, SGR generation and diffing,
-  character widths, wrapping, padding, truncation.
-- **Structure**: buffer primitives, wide-character hazards, blit clipping,
-  resize anchors, scroll, search, bbox.
-- **Semantics**: object lifecycle, id replacement, z-order, visibility,
-  offsets, coordinate/id/handle removal.
-- **Engine**: byte-level assertions on real output — number of cursor moves,
-  presence of `ESC[0K`, absence of `ESC[0m` when a delta suffices, "nothing
-  changed emits nothing", byte budgets on a 200×60 screen.
-- **The invariant that makes diffing safe**: after every frame,
-  `front == composite(layers)` — checked frame by frame across a mutating
-  sequence in `test_front_buffer_always_equals_a_full_repaint`.
-- **Modes**: a `FakeTTY` (a `StringIO` whose `isatty()` returns `True`)
-  exercises the interactive path — alt screen, mouse, focus, paste, title,
-  cursor shape, and teardown ordering.
-- **Input**: table-driven parsing of keys, modifiers, mouse, wheel, drag,
-  paste, focus, split UTF-8 and incomplete sequences.
+- **`tests/test_engine.py`** — put / locate / move / remove round-trips; the
+  equivalent style spellings; id replacement; `text_at` growing to the whole
+  raw word; wide-glyph overwrite; layer z-order and transparency; `erase`
+  letting lower layers show through; the byte cost of one moving label
+  (measured through `stats.last_bytes`); widgets returning their inner rect;
+  the ASCII and Unicode box fallbacks; the bordered and header-less table
+  regressions; the `Config` round-trip; `render()`.
+- **The invariant that makes diffing safe**
+  (`test_front_buffer_always_equals_a_full_repaint`): after every frame,
+  `front == composite(layers)`. It is checked across 300 random mutations of
+  objects, raw cells, erases, removals, layers and moves.
+- **`tests/test_input.py`** — table-driven parsing: arrow and printable keys,
+  control keys, shift+F3 versus a cursor-position report, SGR mouse wheel and
+  press/release, bracketed paste, and UTF-8 split across reads.
 
-Separately verified by hand in a real PTY (`pty.fork()` + `TIOCSWINSZ`):
-mode emission, key handling through raw mode, and clean exit.
-
----
+Gaps worth filling next: terminal mode setup and teardown (which needs a
+fake TTY), resizing, drag and motion mouse events, and the `run_bounds` /
+`text_at` agreement.
 
 ## 11. Appendix — bugs found while building
 
@@ -506,7 +509,5 @@ Worth recording, because each one shaped the code:
     trailing spaces were already wrapped in escape codes and invisible to
     `str.rstrip()`; the trim now happens on the cells, before colouring.
 
-Building `tred` on top of the library surfaced five more — `shift+f3` swallowed
-as a cursor-position report, dirty tracking that only ever went up, a doubled
-newline on whole-line cut, block indent collapsing the selection, and column
-memory dying on short lines. They are listed in `HOW_IT_WORKS.html` §15.
+The `tred` editor, which was built on the library during development, is not
+part of this repository, so the five bugs it surfaced are not recorded here.
